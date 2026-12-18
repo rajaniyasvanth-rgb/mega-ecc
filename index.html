@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Universal Mega-ECC (Zero-JSON)</title>
+  <link rel="manifest" href="manifest.webmanifest" />
+  <meta name="theme-color" content="#0f172a" />
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { margin: 0; background: #0f172a; color: #f8fafc; padding: 16px 16px 96px; }
+    header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    h1 { font-size: 1.2rem; margin: 0; color: #38bdf8; }
+    .badge { background: #1e293b; border: 1px solid #334155; padding: 4px 10px; border-radius: 999px; font-size: 0.78rem; color: #94a3b8; }
+    input { width: 100%; padding: 12px 14px; border-radius: 12px; border: 1px solid #334155; background: #1e293b; color: #fff; font-size: 1rem; margin-bottom: 12px; }
+    .tabs { display: flex; gap: 8px; margin-bottom: 14px; }
+    .tab { flex: 1; padding: 10px; border-radius: 10px; border: 1px solid #334155; background: #1e293b; color: #cbd5e1; font-weight: 600; cursor: pointer; }
+    .tab.active { background: #38bdf8; color: #0f172a; border-color: #38bdf8; }
+    .card { background: #1e293b; border: 1px solid #334155; border-radius: 12px; padding: 12px; margin-bottom: 10px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .card.selected { border-color: #38bdf8; background: #0c4a6e; }
+    .meta { font-size: 0.75rem; color: #38bdf8; font-weight: 700; text-transform: uppercase; }
+    .title { font-size: 0.95rem; font-weight: 600; margin-top: 2px; }
+    .btn-pick { background: #334155; color: #fff; border: none; padding: 8px 12px; border-radius: 8px; font-weight: 600; cursor: pointer; }
+    .card.selected .btn-pick { background: #38bdf8; color: #0f172a; }
+    .dock { position: fixed; bottom: 0; left: 0; right: 0; background: #020617; border-top: 1px solid #1e293b; padding: 12px 16px; display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+    .btn-copy { background: #22c55e; color: #052e16; border: none; padding: 12px 18px; border-radius: 10px; font-weight: 700; font-size: 0.95rem; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>Universal Mega-ECC</h1>
+    <span class="badge">500A · 1000S · Zero-JSON</span>
+  </header>
+
+  <input type="search" id="search" placeholder="Search 500 agents & 1,000 skills..." />
+
+  <div class="tabs">
+    <button class="tab active" id="tab-agents" onclick="setTab('agents')">Agents (500)</button>
+    <button class="tab" id="tab-skills" onclick="setTab('skills')">Skills (1,000)</button>
+  </div>
+
+  <div id="list"></div>
+
+  <div class="dock">
+    <span id="selected-count" style="font-size:0.88rem;color:#94a3b8;">0 modules selected</span>
+    <button class="btn-copy" onclick="copyBundle()">Copy Bundle + Sound</button>
+  </div>
+
+  <audio id="chime" src="assets/notify.wav" preload="auto"></audio>
+
+  <script>
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('./sw.js').catch(() => {});
+    }
+
+    const DOMAINS = ["software-dev","ai-ml","cyber-osint","kali-linux","business-sales","creative-writing","study-science","data-research","design-media","productivity-ops"];
+    const ROLES = ["Lead Architect","Execution Specialist","Security & Quality Auditor","Rapid Prototyper","Automation Engineer","Debugging Analyst","System Strategist","Optimization Expert","Research Investigator","Beginner Tutor"];
+    const MODES = ["Core","Advanced","Fast-Track","Deep-Dive","Production"];
+
+    const CATEGORIES = ["frontend-ui","backend-apis","python-code","pytorch-ai","prompt-craft","osint-recon","pentest-audit","bash-scripting","git-github","local-sales","whatsapp-ops","storytelling","tamil-english","exam-prep","math-logic","data-regex","web-research","ui-design","game-logic","task-planning"];
+    const ACTIONS = ["Workflow","Checklist","Debugger","Generator","Audit-Loop","Optimizer","Blueprint","Edge-Handler","Refactor","Verifier"];
+    const TARGETS = ["Mobile-Termux","Kali-CLI","Client-Delivery","Automation","Reports"];
+
+    const db = { agents: [], skills: [] };
+    let aNum = 1;
+    DOMAINS.forEach(d => ROLES.forEach(r => MODES.forEach(m => {
+      const id = `agent-${String(aNum++).padStart(3, '0')}`;
+      db.agents.push({ id, group: d, title: `${d} — ${r} (${m} Mode)`, path: `agents/${d}/${id}.md` });
+    })));
+
+    let sNum = 1;
+    CATEGORIES.forEach(c => ACTIONS.forEach(act => TARGETS.forEach(tgt => {
+      const id = `skill-${String(sNum++).padStart(4, '0')}`;
+      db.skills.push({ id, group: c, title: `${c} — ${act} (${tgt})`, path: `skills/${c}/${id}.md` });
+    })));
+
+    let currentTab = 'agents';
+    const selected = new Map();
+
+    function setTab(tab) {
+      currentTab = tab;
+      document.getElementById('tab-agents').classList.toggle('active', tab === 'agents');
+      document.getElementById('tab-skills').classList.toggle('active', tab === 'skills');
+      render();
+    }
+
+    document.getElementById('search').addEventListener('input', render);
+
+    function toggleItem(item) {
+      if (selected.has(item.id)) selected.delete(item.id);
+      else selected.set(item.id, item);
+      document.getElementById('selected-count').textContent = `${selected.size} module(s) selected`;
+      render();
+    }
+
+    function render() {
+      const q = document.getElementById('search').value.toLowerCase();
+      const items = db[currentTab].filter(x =>
+        x.id.includes(q) || x.title.toLowerCase().includes(q) || x.group.includes(q)
+      ).slice(0, 60);
+
+      const list = document.getElementById('list');
+      list.innerHTML = '';
+      items.forEach(item => {
+        const isSel = selected.has(item.id);
+        const div = document.createElement('div');
+        div.className = 'card' + (isSel ? ' selected' : '');
+        div.innerHTML = `
+          <div>
+            <div class="meta">${item.id} · ${item.group}</div>
+            <div class="title">${item.title}</div>
+          </div>
+          <button class="btn-pick">${isSel ? 'Added' : 'Select'}</button>
+        `;
+        div.querySelector('button').onclick = () => toggleItem(item);
+        list.appendChild(div);
+      });
+    }
+
+    async function copyBundle() {
+      if (selected.size === 0) return alert('Select at least one agent or skill first!');
+      const parts = ['# UNIVERSAL MEGA-ECC ACTIVE CONFIGURATION\n'];
+      for (const item of selected.values()) {
+        const res = await fetch(item.path);
+        parts.push(await res.text());
+      }
+      await navigator.clipboard.writeText(parts.join('\n---\n'));
+      document.getElementById('chime').play().catch(() => {});
+      alert(`Copied ${selected.size} module(s) from .md files!`);
+    }
+
+    render();
+  </script>
+</body>
+</html>
