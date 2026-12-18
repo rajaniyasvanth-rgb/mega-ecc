@@ -1,0 +1,4 @@
+# [skill-0495] Skill: local-sales — Refactor (Reports)
+1. **Analyze:** Identify exact inputs and constraints for **Reports**.
+2. **Execute:** Apply the **Refactor** pattern specialized for **local-sales**.
+3. **Verify:** Check syntax, edge cases, and completeness before finishing.
